@@ -88,8 +88,8 @@ public class ExtendedShader implements AutoCloseable {
 		var layout = VulkanShaderPatcher.discover(this.sources).layout();
 
 		for (var resource : layout.descriptors()) {
-			if (resource.kind() != ShaderResourceLayout.Kind.STORAGE_BUFFER && resource.kind() != ShaderResourceLayout.Kind.SAMPLER && resource.kind() != ShaderResourceLayout.Kind.UNIFORM_BUFFER && resource.kind() != ShaderResourceLayout.Kind.IMAGE) {
-				throw new UnsupportedOperationException("world resource is not implemented: " + name + ": " + resource.name());
+			if (shaderKey.isShadow() && resource.kind() == ShaderResourceLayout.Kind.ACCELERATION_STRUCTURE) {
+				throw new UnsupportedOperationException(name + " cannot read a ray query scene during shadow rendering: " + resource.name());
 			}
 		}
 

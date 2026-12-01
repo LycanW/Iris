@@ -203,6 +203,7 @@ public class VulkanResourceTransformer {
 							Kind kind = switch (opaque.type.kind) {
 								case SAMPLER -> Kind.SAMPLER;
 								case IMAGE -> Kind.IMAGE;
+								case ACCELERATION_STRUCTURE -> Kind.ACCELERATION_STRUCTURE;
 								default -> throw new IllegalArgumentException("Vulkan resource lowering does not support " + opaque.type);
 							};
 
@@ -214,6 +215,10 @@ public class VulkanResourceTransformer {
 
 								var dimensions = Glsl.dimensions(root, member.getArraySpecifier(), type.getArraySpecifier());
 								int count = dimensions.stream().reduce(1, Math::multiplyExact);
+								if (kind == Kind.ACCELERATION_STRUCTURE && (!vulkan || (entry.getKey() != PatchShaderType.COMPUTE && entry.getKey() != PatchShaderType.FRAGMENT)
+									|| !dimensions.isEmpty() || !ShaderResourceLayout.RAY_SCENES.contains(member.getName().getName()))) {
+									throw new IllegalArgumentException("ray query requires a named, scalar scene uniform in a Vulkan compute or fragment shader");
+								}
 								String signature = opaque.type + dimensions.toString();
 								addResource(resources, member.getName().getName(), kind, opaque.type.name(), count, signature,
 									split.getType().getTypeQualifier(), entry.getKey(), tree);
@@ -253,6 +258,7 @@ public class VulkanResourceTransformer {
 						}
 					} else if (declaration.getDeclaration() instanceof InterfaceBlockDeclaration block) {
 						TypeQualifier qualifier = block.getTypeQualifier();
+						if (Glsl.isBufferReference(qualifier)) continue;
 						Kind kind = Glsl.hasStorage(qualifier, StorageType.BUFFER) ? Kind.STORAGE_BUFFER : Glsl.hasStorage(
 							qualifier, StorageType.UNIFORM) ? Kind.UNIFORM_BUFFER : null;
 
@@ -367,7 +373,8 @@ public class VulkanResourceTransformer {
 		}
 
 		for (Resource resource : resources.values()) {
-			boolean drawResource = vulkan && (resource.kind == Kind.UNIFORM_BUFFER || resource.kind == Kind.IMAGE);
+			boolean drawResource = vulkan && (resource.kind == Kind.UNIFORM_BUFFER || resource.kind == Kind.IMAGE
+				|| resource.kind == Kind.ACCELERATION_STRUCTURE);
 			int assignedSet = drawResource ? SamplerHeapLayout.DRAW_DESCRIPTOR_SET : 0;
 			int assignedBinding = binding++ + (drawResource ? VulkanHeapLayout.DRAW_BUFFER_BINDING : 0);
 

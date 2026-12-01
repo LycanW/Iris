@@ -642,6 +642,10 @@ public class ShaderPack {
 		return activeFeatures.contains(feature);
 	}
 
+	public boolean enablesFeature(FeatureFlags feature) {
+		return this.hasFeature(feature) && feature.isUsable();
+	}
+
 	public Int2ObjectArrayMap<BuiltShaderStorageInfo> getBufferObjects() {
 		return bufferObjects;
 	}

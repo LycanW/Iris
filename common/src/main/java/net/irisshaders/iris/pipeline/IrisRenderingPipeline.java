@@ -11,6 +11,7 @@ import com.mojang.renderpearl.api.vertex.VertexFormat;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.vulkan.VulkanPackResources;
 import net.irisshaders.iris.compat.dh.DHCompat;
 import net.irisshaders.iris.features.FeatureFlags;
 import net.irisshaders.iris.gl.GLDebug;
@@ -237,6 +238,7 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 			this.occlusionCulling = programSet.getPackDirectives().shouldUseOcclusionCulling();
 			this.resolver = new ProgramFallbackResolver(programSet);
 			this.pack = programSet.getPack();
+			WorldRenderingSettings.INSTANCE.setRayQueryTerrain(this.pack.enablesFeature(FeatureFlags.RAY_QUERY_CHUNKS));
 			WorldRenderingSettings.INSTANCE.setVertexFormat(FormatAnalyzer.createFormat(true, true, true, true));
 
 			RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
@@ -284,7 +286,7 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 				((Blaze3dRenderTargetExt) main).iris$getDepthBufferVersion(), depthBufferFormat,
 				programSet.getPackDirectives().getRenderTargetDirectives().getRenderTargetSettings(), programSet.getPackDirectives());
 			cleanup.add(this.renderTargets::destroy);
-			this.packSamplers = new PackSamplers(this.shaderStorageBufferHolder);
+			this.packSamplers = new PackSamplers(this.shaderStorageBufferHolder, this.pack);
 			cleanup.add(this.packSamplers::close);
 			this.sunPathRotation = programSet.getPackDirectives().getSunPathRotation();
 
@@ -597,7 +599,7 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 					String transformed = TransformPatcher.patchCompute(source.getName(), source.getSource().orElse(null),
 						TextureStage.GBUFFERS_AND_SHADOW, customTextureMap, getTextureOverrides(TextureStage.GBUFFERS_AND_SHADOW));
 
-					program = new ComputeProgram(this.packSamplers, source.getName(), transformed);
+					program = new ComputeProgram(this.packSamplers, source.getName(), transformed, TextureStage.GBUFFERS_AND_SHADOW);
 					builder = program.getSamplers();
 				} catch (ShaderCompileException e) {
 					throw e;
@@ -660,7 +662,7 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 					String transformed = TransformPatcher.patchCompute(source.getName(), source.getSource().orElse(null), stage,
 						customTextureMap, getTextureOverrides(stage));
 
-					program = new ComputeProgram(this.packSamplers, source.getName(), transformed);
+					program = new ComputeProgram(this.packSamplers, source.getName(), transformed, stage);
 					builder = program.getSamplers();
 				} catch (RuntimeException e) {
 
@@ -1057,6 +1059,9 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 		}
 
 		prepareRenderer.renderAll();
+		if (this.packSamplers.getResources() instanceof VulkanPackResources vulkan) {
+			vulkan.prepareWorldRayScenes();
+		}
 	}
 
 	@Override
@@ -1078,6 +1083,10 @@ public class IrisRenderingPipeline implements WorldRenderingPipeline, ShaderRend
 		centerDepthSampler.sampleCenterDepth();
 
 		renderTargets.copyPreHandDepth();
+	}
+
+	public VulkanPackResources getVulkanPackResources() {
+		return this.packSamplers.getResources() instanceof VulkanPackResources resources ? resources : null;
 	}
 
 	@Override

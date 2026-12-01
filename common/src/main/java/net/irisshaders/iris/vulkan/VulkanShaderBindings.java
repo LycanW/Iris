@@ -7,6 +7,7 @@ import net.irisshaders.iris.samplers.ProgramSamplers;
 import net.irisshaders.iris.samplers.SamplerHeapLayout;
 import net.irisshaders.iris.uniforms.buffer.DrawUniforms;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.vulkan.KHRAccelerationStructure;
 import org.lwjgl.vulkan.KHRPushDescriptor;
 import org.lwjgl.vulkan.VK10;
 import org.lwjgl.vulkan.VkCommandBuffer;
@@ -14,6 +15,7 @@ import org.lwjgl.vulkan.VkDescriptorBufferInfo;
 import org.lwjgl.vulkan.VkDescriptorImageInfo;
 import org.lwjgl.vulkan.VkPhysicalDeviceProperties;
 import org.lwjgl.vulkan.VkWriteDescriptorSet;
+import org.lwjgl.vulkan.VkWriteDescriptorSetAccelerationStructureKHR;
 
 import java.util.List;
 
@@ -23,6 +25,7 @@ public class VulkanShaderBindings {
 	private final List<SamplerHeapLayout.Slot> drawSlots;
 	private final List<ShaderResourceLayout.Descriptor> drawResources;
 	private final long drawLayout;
+	private final List<VulkanRayScenes.Scene> rayScenes;
 
 	public VulkanShaderBindings(ProgramSamplers resources, net.irisshaders.iris.pipeline.transform.PatchedShader shader) {
 		this.resources = resources;
@@ -43,10 +46,16 @@ public class VulkanShaderBindings {
 		}
 		var plan = resources.getBindingPlan();
 		this.drawSlots = plan.slots().stream().filter(slot -> plan.heap().isDraw(slot) && types.contains(slot.type())).toList();
+		this.rayScenes = this.drawResources.stream().filter(d -> d.kind() == ShaderResourceLayout.Kind.ACCELERATION_STRUCTURE)
+			.map(d -> VulkanRayScenes.Scene.fromUniform(d.name())).toList();
 		this.drawLayout = this.pack.getSamplerHeap().drawLayout(shader.layout().descriptors());
 	}
 
 	public long drawLayout() { return this.drawLayout; }
+
+	void prepare(VkCommandBuffer command, MemoryStack stack) {
+		this.pack.rayScenes().prepare(this.rayScenes, command, stack);
+	}
 
 	public void bind(VkCommandBuffer command, long layout, int bindPoint, DrawUniforms uniforms) {
 		var entries = this.pack.resolve(this.resources);
@@ -86,6 +95,13 @@ public class VulkanShaderBindings {
 					write.descriptorCount(1).pImageInfo(info);
 					continue;
 				}
+				if (descriptor.kind() == ShaderResourceLayout.Kind.ACCELERATION_STRUCTURE) {
+					long scene = this.pack.rayScenes().prepared(VulkanRayScenes.Scene.fromUniform(descriptor.name()));
+					var acceleration = VkWriteDescriptorSetAccelerationStructureKHR.calloc(stack).sType$Default()
+						.pAccelerationStructures(stack.longs(scene));
+					write.descriptorCount(1).pNext(acceleration.address());
+					continue;
+				}
 				var slices = uniforms.uniformBuffers().get(descriptor.name());
 				var info = VkDescriptorBufferInfo.calloc(slices.size(), stack);
 				for (int j = 0; j < slices.size(); j++) {
@@ -103,6 +119,7 @@ public class VulkanShaderBindings {
 			case UNIFORM_BUFFER -> VK10.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 			case STORAGE_BUFFER -> VK10.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
 			case IMAGE -> VK10.VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+			case ACCELERATION_STRUCTURE -> KHRAccelerationStructure.VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
 			case SAMPLER -> SamplerHeapLayout.Type.valueOf(descriptor.type()).texelBuffer()
 				? VK10.VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER : VK10.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
 		};

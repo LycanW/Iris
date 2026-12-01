@@ -244,7 +244,8 @@ public class VulkanShaderPatcher {
 			var root = tree.getRoot();
 			root.indexBuildSession(() -> {
 				for (var block : root.nodeIndex.getStream(InterfaceBlockDeclaration.class).toList()) {
-					if (!Glsl.hasStorage(block.getTypeQualifier(), StorageType.BUFFER)) continue;
+					var qualifier = block.getTypeQualifier();
+					if (!Glsl.hasStorage(qualifier, StorageType.BUFFER) || Glsl.isBufferReference(qualifier)) continue;
 					var descriptor = descriptors.get(block.getBlockName().getName());
 					int first = descriptor.originalBinding() == null ? 0 : descriptor.originalBinding();
 					var dimensions = Glsl.dimensions(root, block.getArraySpecifier());
@@ -340,19 +341,12 @@ public class VulkanShaderPatcher {
 						String records = slots.stream().map(slot -> plan.heap().isDraw(slot)
 							? "uvec2(" + drawSlots.get(slot.type()).indexOf(slot) + "u,4294967295u)"
 							: plan.descriptor(slot).expression()).collect(java.util.stream.Collectors.joining(","));
-						String record;
-						String constant;
-						if (dimensions.isEmpty()) {
-							var slot = slots.getFirst();
-							boolean draw = plan.heap().isDraw(slot);
-							int image = draw ? drawSlots.get(type).indexOf(slot) : plan.descriptor(slot).image();
-							constant = "const uint " + name + " = " + image + "u;";
-							record = "uvec2(" + name + "," + (draw ? "4294967295u" : plan.descriptor(slot).sampler() + "u") + ")";
-						} else {
-							constant = "const uvec2 " + name + "[" + count + "] = uvec2[" + count + "](" + records + ");";
+						String record = records;
+						if (!dimensions.isEmpty()) {
+							String constant = "const uvec2 " + name + "[" + count + "] = uvec2[" + count + "](" + records + ");";
+							tree.getChildren().add(tree.getChildren().indexOf(declaration), parser.parseExternalDeclaration(root, constant));
 							record = name;
 						}
-						tree.getChildren().add(tree.getChildren().indexOf(declaration), parser.parseExternalDeclaration(root, constant));
 						var references = root.identifierIndex.get(name).stream().filter(id -> id.getParent() instanceof ReferenceExpression)
 							.map(id -> (ReferenceExpression) id.getParent()).toList();
 

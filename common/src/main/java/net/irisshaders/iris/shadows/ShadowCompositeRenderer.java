@@ -247,7 +247,7 @@ public class ShadowCompositeRenderer {
 			var transformed = TransformPatcher.patchCompute(source.getName(), source.getSource().orElseThrow(), TextureStage.SHADOWCOMP,
 				this.pipeline.getTextureMap(), this.pipeline.getTextureOverrides(TextureStage.SHADOWCOMP));
 
-			var program = new ComputeProgram(this.pipeline.getPackSamplers(), source.getName(), transformed);
+			var program = new ComputeProgram(this.pipeline.getPackSamplers(), source.getName(), transformed, TextureStage.SHADOWCOMP);
 			program.getUniforms().useFrameUniforms(this.pipeline.getFrameUniforms());
 			CommonUniforms.addPassUniforms(program.getUniforms());
 

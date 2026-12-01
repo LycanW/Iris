@@ -21,6 +21,10 @@ public final class ShaderStorageBuffer implements AutoCloseable {
 		return index;
 	}
 
+	public boolean isRelative() {
+		return this.info.relative();
+	}
+
 	public long getSize() {
 		return this.buffer().size();
 	}

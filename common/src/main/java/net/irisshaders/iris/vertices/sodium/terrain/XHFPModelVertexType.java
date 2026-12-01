@@ -38,6 +38,14 @@ public class XHFPModelVertexType implements ChunkVertexType {
 		return format;
 	}
 
+	public int getBlockIdOffset() {
+		return this.blockIdOffset;
+	}
+
+	public int getMidBlockOffset() {
+		return this.midBlockOffset;
+	}
+
 	@Override
 	public ChunkVertexEncoder getEncoder() {
 		return new XHFPTerrainVertex(blockIdOffset, normalOffset, midUvOffset, midBlockOffset, format.getVertexSize());

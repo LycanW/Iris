@@ -96,6 +96,7 @@
     "MixinVulkanQueryPool",
     "MixinVulkanRenderPipeline",
     "MixinVulkanStorageImages",
+    "MixinVulkanStorageBuffers",
     "MixinVulkanTextureLifecycle",
     "MixinVulkanTextureViewLifecycle",
     "MixinWeatherRenderer",

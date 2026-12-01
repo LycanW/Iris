@@ -7,10 +7,14 @@ import com.mojang.renderpearl.backend.vulkan.init.FeatureSet;
 import com.mojang.renderpearl.backend.vulkan.init.VulkanFeature;
 import com.mojang.renderpearl.backend.vulkan.init.VulkanPNextStruct;
 import net.irisshaders.iris.mixin.VulkanDeviceAccessor;
+import net.irisshaders.iris.pipeline.GraphicsBackend;
 import org.lwjgl.vulkan.EXTShaderSubgroupPartitioned;
 import org.lwjgl.vulkan.KHRComputeShaderDerivatives;
 import org.lwjgl.vulkan.NVComputeShaderDerivatives;
 import org.lwjgl.vulkan.VkPhysicalDevice;
+import org.lwjgl.vulkan.VkPhysicalDeviceAccelerationStructureFeaturesKHR;
+import org.lwjgl.vulkan.VkPhysicalDeviceRayQueryFeaturesKHR;
+import org.lwjgl.vulkan.VkPhysicalDeviceRayTracingPositionFetchFeaturesKHR;
 import org.lwjgl.vulkan.VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR;
 import org.lwjgl.vulkan.VkPhysicalDeviceShaderSubgroupPartitionedFeaturesEXT;
 
@@ -29,6 +33,19 @@ public class VulkanShaderFeatures {
 		Set.of(new VulkanFeature(VulkanFeatureSets.VK10_FEATURES_STRUCT, "geometryShader")));
 	public static final FeatureSet TESSELLATION = new FeatureSet("Iris tessellation shaders", Set.of(),
 		Set.of(new VulkanFeature(VulkanFeatureSets.VK10_FEATURES_STRUCT, "tessellationShader")));
+	public static final FeatureSet RAY_QUERY = new FeatureSet("Iris ray query",
+		Set.of("VK_KHR_acceleration_structure", "VK_KHR_ray_query", "VK_KHR_deferred_host_operations"),
+		Set.of(new VulkanFeature(VulkanFeatureSets.VK12_FEATURES_STRUCT, "bufferDeviceAddress"),
+			new VulkanFeature(new VulkanPNextStruct(VkPhysicalDeviceAccelerationStructureFeaturesKHR.class), "accelerationStructure"),
+			new VulkanFeature(new VulkanPNextStruct(VkPhysicalDeviceRayQueryFeaturesKHR.class), "rayQuery")));
+	public static final FeatureSet RAY_QUERY_INDIRECT = new FeatureSet("Iris indirect acceleration structure build",
+		Set.of("VK_KHR_acceleration_structure"),
+		Set.of(new VulkanFeature(new VulkanPNextStruct(VkPhysicalDeviceAccelerationStructureFeaturesKHR.class),
+			"accelerationStructureIndirectBuild")));
+	public static final FeatureSet CHUNK_POSITION_FETCH = new FeatureSet("Iris ray query triangle vertex fetch",
+		Set.of("VK_KHR_ray_tracing_position_fetch"),
+		Set.of(new VulkanFeature(new VulkanPNextStruct(VkPhysicalDeviceRayTracingPositionFetchFeaturesKHR.class),
+			"rayTracingPositionFetch")));
 	private static final Set<VulkanFeature> OPTIONAL_FEATURES = Set.of(
 		new VulkanFeature(VulkanFeatureSets.VK10_FEATURES_STRUCT, "shaderStorageImageExtendedFormats"),
 		new VulkanFeature(VulkanFeatureSets.VK10_FEATURES_STRUCT, "shaderInt64"),
@@ -60,6 +77,14 @@ public class VulkanShaderFeatures {
 
 		var optional = new FeatureSet("Iris optional shader features", extensions, features);
 		return new FeatureSet(optional.name(), extensions, optional.supportedFeatures(device));
+	}
+
+	public static boolean supportsChunkRayQuery() {
+		return GraphicsBackend.isVulkan() && isSupported(RAY_QUERY) && isSupported(CHUNK_POSITION_FETCH);
+	}
+
+	public static boolean supportsEntityRayQuery() {
+		return supportsChunkRayQuery() && isSupported(RAY_QUERY_INDIRECT);
 	}
 
 	public static boolean isSupported(FeatureSet feature) {

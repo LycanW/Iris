@@ -1,6 +1,7 @@
 package net.irisshaders.iris.features;
 
 import net.irisshaders.iris.gl.IrisRenderSystem;
+import net.irisshaders.iris.vulkan.VulkanShaderFeatures;
 import net.minecraft.client.resources.language.I18n;
 import org.apache.commons.lang3.StringUtils;
 
@@ -22,6 +23,8 @@ public enum FeatureFlags {
 	SSBO(() -> true, IrisRenderSystem::supportsSSBO),
 	FADE_VARIABLE(() -> true, () -> true),
 	TEXTURE_FILTERING(() -> true, () -> true),
+	RAY_QUERY_CHUNKS(() -> true, VulkanShaderFeatures::supportsChunkRayQuery),
+	RAY_QUERY_ENTITIES(() -> true, VulkanShaderFeatures::supportsEntityRayQuery),
 	UNKNOWN(() -> false, () -> false);
 
 	private final BooleanSupplier irisRequirement;

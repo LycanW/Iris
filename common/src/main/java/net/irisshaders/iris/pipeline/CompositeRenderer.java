@@ -357,7 +357,7 @@ public class CompositeRenderer {
 					String transformed = TransformPatcher.patchCompute(source.getName(), source.getSource().orElse(null), this.textureStage,
 						this.pipeline.getTextureMap(), this.pipeline.getTextureOverrides(this.textureStage));
 
-					program = new ComputeProgram(this.pipeline.getPackSamplers(), source.getName(), transformed);
+					program = new ComputeProgram(this.pipeline.getPackSamplers(), source.getName(), transformed, this.textureStage);
 					builder = program.getSamplers();
 				} catch (ShaderCompileException e) {
 					throw e;

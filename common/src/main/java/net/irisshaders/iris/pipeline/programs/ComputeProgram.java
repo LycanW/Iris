@@ -9,6 +9,7 @@ import net.irisshaders.iris.pipeline.transform.vulkan.VulkanShaderPatcher;
 import net.irisshaders.iris.samplers.PackSamplers;
 import net.irisshaders.iris.samplers.ProgramSamplers;
 import net.irisshaders.iris.shaderpack.FilledIndirectPointer;
+import net.irisshaders.iris.shaderpack.texture.TextureStage;
 import net.irisshaders.iris.uniforms.SystemTimeUniforms;
 import net.irisshaders.iris.uniforms.buffer.DrawUniforms;
 import net.minecraft.client.Minecraft;
@@ -31,15 +32,22 @@ public class ComputeProgram implements AutoCloseable {
 	private ComputePipeline pipeline;
 	private boolean closed;
 
-	public ComputeProgram(PackSamplers pack, String name, String source) {
+	public ComputeProgram(PackSamplers pack, String name, String source, TextureStage stage) {
 		this.name = name;
 		this.source = source;
 
 		var resources = VulkanShaderPatcher.discover(Map.of(PatchShaderType.COMPUTE, source)).layout();
 
 		for (var resource : resources.descriptors()) {
-			if (resource.kind() != ShaderResourceLayout.Kind.STORAGE_BUFFER && resource.kind() != ShaderResourceLayout.Kind.SAMPLER && resource.kind() != ShaderResourceLayout.Kind.IMAGE && !resource.name()
-				.equals(ShaderResourceLayout.UNIFORM_BLOCK)) {
+			boolean supported = switch (resource.kind()) {
+				case STORAGE_BUFFER, SAMPLER, IMAGE -> true;
+				case ACCELERATION_STRUCTURE -> switch (stage) {
+					case PREPARE, DEFERRED, COMPOSITE_AND_FINAL -> true;
+					default -> false;
+				};
+				case UNIFORM_BUFFER -> resource.name().equals(ShaderResourceLayout.UNIFORM_BLOCK);
+			};
+			if (!supported) {
 				throw new UnsupportedOperationException("unsupported compute resource: " + name + ": " + resource.name());
 			}
 		}

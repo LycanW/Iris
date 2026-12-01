@@ -8,6 +8,9 @@ public record ShaderResourceLayout(int uniformBufferSize, Map<String, Uniform> u
 	Map<String, Uniform> pushUniforms) {
 	public static final String UNIFORM_BLOCK = "iris_Uniforms";
 	public static final String FRAME_BLOCK = "iris_FrameUniforms";
+	public static final String TERRAIN_SCENE = "iris_terrainScene";
+	public static final String ENTITY_SCENE = "iris_entityScene";
+	public static final Set<String> RAY_SCENES = Set.of(TERRAIN_SCENE, ENTITY_SCENE);
 
 	public ShaderResourceLayout(int uniformBufferSize, Map<String, Uniform> uniforms, List<Descriptor> descriptors) {
 		this(uniformBufferSize, uniforms, descriptors, Map.of());
@@ -23,6 +26,7 @@ public record ShaderResourceLayout(int uniformBufferSize, Map<String, Uniform> u
 		UNIFORM_BUFFER,
 		SAMPLER,
 		IMAGE,
+		ACCELERATION_STRUCTURE,
 		STORAGE_BUFFER
 	}
 

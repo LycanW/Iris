@@ -163,6 +163,7 @@ public class VulkanComputePipeline implements ComputePipeline {
 				VK_ACCESS_2_SHADER_READ_BIT_KHR | VK_ACCESS_2_UNIFORM_READ_BIT_KHR
 					| (indirect == null ? 0 : VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT_KHR), VK_ACCESS_2_SHADER_WRITE_BIT_KHR);
 
+			this.bindings.prepare(command, stack);
 			VK10.vkCmdBindPipeline(command, VK10.VK_PIPELINE_BIND_POINT_COMPUTE, this.pipeline);
 			this.bindings.bind(command, this.layout, VK10.VK_PIPELINE_BIND_POINT_COMPUTE, this.uniforms);
 			var drawConstants = this.uniforms.pushConstants();

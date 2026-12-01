@@ -3,9 +3,11 @@ package net.irisshaders.iris.samplers;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.backend.PackResources;
+import net.irisshaders.iris.features.FeatureFlags;
 import net.irisshaders.iris.gl.buffer.ShaderStorageBuffer;
 import net.irisshaders.iris.gl.buffer.ShaderStorageBufferHolder;
 import net.irisshaders.iris.pipeline.transform.ShaderResourceLayout;
+import net.irisshaders.iris.shaderpack.ShaderPack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,6 +20,7 @@ import java.util.Set;
 public class PackSamplers implements AutoCloseable {
 	private final PackResources resources;
 	private final ShaderStorageBufferHolder storageBuffers;
+	private final ShaderPack shaderPack;
 	private final Map<Key, Reference> references = new LinkedHashMap<>();
 	private final Set<Reference> drawReferences = new HashSet<>();
 	private final Map<Reference, SamplerHeapLayout.Slot> slots = new HashMap<>();
@@ -25,12 +28,17 @@ public class PackSamplers implements AutoCloseable {
 	private boolean closed;
 
 	public PackSamplers() {
-		this(null);
+		this(null, null);
 	}
 
-	public PackSamplers(ShaderStorageBufferHolder storageBuffers) {
+	public PackSamplers(ShaderStorageBufferHolder storageBuffers, ShaderPack shaderPack) {
 		this.storageBuffers = storageBuffers;
+		this.shaderPack = shaderPack;
 		this.resources = Iris.getRenderBackend().createPackResources(this);
+	}
+
+	public boolean enablesFeature(FeatureFlags feature) {
+		return this.shaderPack != null && this.shaderPack.enablesFeature(feature);
 	}
 
 	public ShaderStorageBuffer getStorageBuffer(int binding) {

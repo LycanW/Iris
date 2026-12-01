@@ -5,6 +5,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
 import net.caffeinemc.mods.sodium.client.render.chunk.UniformBufferManager;
+import net.caffeinemc.mods.sodium.client.render.chunk.storage.SectionStorage;
+import net.irisshaders.iris.compat.sodium.SodiumTerrainAccess;
 import net.caffeinemc.mods.sodium.client.util.FogParameters;
 import net.irisshaders.iris.mixinterface.ShadowRenderListAccess;
 import net.irisshaders.iris.shadows.ShadowRenderingState;
@@ -26,7 +28,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(SodiumWorldRenderer.class)
-public class MixinSodiumWorldRenderer implements ShadowRenderListAccess {
+public class MixinSodiumWorldRenderer implements ShadowRenderListAccess, SodiumTerrainAccess {
+	@Override
+	public SectionStorage iris$getTerrainSections() {
+		var manager = this.renderSectionManager;
+		return manager == null ? null : ((SodiumTerrainAccess) manager).iris$getTerrainSections();
+	}
+
 	@Shadow(remap = false)
 	private RenderSectionManager renderSectionManager;
 

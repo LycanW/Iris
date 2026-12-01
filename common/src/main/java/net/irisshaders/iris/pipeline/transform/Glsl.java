@@ -48,6 +48,10 @@ public class Glsl {
 			.anyMatch(p -> p instanceof StorageQualifier s && s.storageType == storage);
 	}
 
+	public static boolean isBufferReference(TypeQualifier qualifier) {
+		return layout(qualifier, "buffer_reference") != null;
+	}
+
 	public static NamedLayoutQualifierPart layout(TypeQualifier qualifier, String name) {
 		if (qualifier == null) {
 			return null;

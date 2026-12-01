@@ -100,6 +100,7 @@ public class TransformPatcher {
 	private static final Map<CacheKey, Map<PatchShaderType, String>> cache = new LRUCache<>(400);
 	private static final Map<ProgramCacheKey, PatchedShader> programCache = new LRUCache<>(256);
 	private static final List<String> internalPrefixes = List.of("iris_", "irisMain", "moj_import");
+	private static final Set<String> publicShaderInterfaces = ShaderResourceLayout.RAY_SCENES;
 	private static final Pattern versionPattern = Pattern.compile("#version\\s+(\\d+)", Pattern.DOTALL);
 	private static final EnumASTTransformer<Parameters, PatchShaderType> transformer;
 	static Logger LOGGER = LogManager.getLogger(TransformPatcher.class);
@@ -136,10 +137,11 @@ public class TransformPatcher {
 				parameters.type = type;
 				Root root = tree.getRoot();
 
-				// check for illegal references to internal Iris shader interfaces
-				internalPrefixes.stream().flatMap(root.getPrefixIdentifierIndex()::prefixQueryFlat).findAny().ifPresent(id -> {
-					throw new IllegalArgumentException("unsupported internal shader reference: " + id.getName());
-				});
+				// Public built-ins may share the namespace reserved for Iris shader interfaces.
+				internalPrefixes.stream().flatMap(root.getPrefixIdentifierIndex()::prefixQueryFlat)
+					.filter(id -> !publicShaderInterfaces.contains(id.getName())).findAny().ifPresent(id -> {
+						throw new IllegalArgumentException("unsupported internal shader reference: " + id.getName());
+					});
 
 				root.indexBuildSession(() -> {
 					VersionStatement versionStatement = tree.getVersionStatement();

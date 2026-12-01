@@ -24,6 +24,7 @@ public class WorldRenderingSettings {
 	private boolean useSeparateAo;
 	private boolean separateEntityDraws;
 	private boolean voxelizeLightBlocks;
+	private boolean rayQueryTerrain;
 	private ChunkVertexType chunkVertexFormat;
 	private boolean breaksAnisotropy = false;
 
@@ -137,6 +138,17 @@ public class WorldRenderingSettings {
 
 	public ChunkVertexType getVertexFormat() {
 		return chunkVertexFormat;
+	}
+
+	public boolean hasRayQueryTerrain() {
+		return this.rayQueryTerrain;
+	}
+
+	public void setRayQueryTerrain(boolean enabled) {
+		if (this.rayQueryTerrain != enabled) {
+			this.rayQueryTerrain = enabled;
+			this.reloadRequired = true;
+		}
 	}
 
 	public void setVertexFormat(ChunkVertexType chunkVertexFormat) {

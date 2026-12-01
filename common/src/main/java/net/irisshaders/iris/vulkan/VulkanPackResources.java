@@ -13,7 +13,9 @@ import net.irisshaders.iris.backend.PackResources;
 import net.irisshaders.iris.gl.buffer.ShaderStorageBuffer;
 import net.irisshaders.iris.gl.sampler.GlSampler;
 import net.irisshaders.iris.gl.sampler.SamplerHolder.TextureBinding;
+import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import net.irisshaders.iris.pipeline.transform.ShaderResourceLayout;
+import net.irisshaders.iris.pipeline.transform.PatchShaderType;
 import net.irisshaders.iris.samplers.PackSamplers;
 import net.irisshaders.iris.samplers.PackSamplers.Reference;
 import net.irisshaders.iris.samplers.ProgramSamplers;
@@ -31,6 +33,7 @@ public class VulkanPackResources implements PackResources {
 	private final PackSamplers pack;
 	private VulkanSamplerHeap heap;
 	private boolean closed;
+	private final VulkanRayScenes rayScenes;
 	private final Map<Reference, TextureBinding> textures = new LinkedHashMap<>();
 	private final Map<Integer, ShaderStorageBuffer> storageBuffers = new TreeMap<>();
 	private final Map<SamplerHeapLayout.Slot, DescriptorIndices> descriptors = new LinkedHashMap<>();
@@ -38,6 +41,7 @@ public class VulkanPackResources implements PackResources {
 
 	public VulkanPackResources(PackSamplers pack) {
 		this.pack = pack;
+		this.rayScenes = new VulkanRayScenes(pack);
 	}
 
 	@Override
@@ -45,6 +49,7 @@ public class VulkanPackResources implements PackResources {
 		var heap = this.getSamplerHeap();
 		((VulkanRenderBackend) Iris.getRenderBackend()).activeHeap = heap;
 		heap.beginFrame(frameUniforms);
+		this.rayScenes.beginFrame();
 	}
 
 	@Override
@@ -53,6 +58,10 @@ public class VulkanPackResources implements PackResources {
 			if (sampler.texture() != null) this.textures.put(sampler.reference(), sampler.texture());
 		}
 		for (var descriptor : resources.getLayout().descriptors()) {
+			if (descriptor.kind() == ShaderResourceLayout.Kind.ACCELERATION_STRUCTURE) {
+				this.rayScenes.register(VulkanRayScenes.Scene.fromUniform(descriptor.name()),
+					descriptor.stages().contains(PatchShaderType.FRAGMENT));
+			}
 			if (descriptor.kind() != ShaderResourceLayout.Kind.STORAGE_BUFFER) continue;
 			int first = descriptor.originalBinding() == null ? 0 : descriptor.originalBinding();
 			for (int i = 0; i < descriptor.count(); i++) {
@@ -151,6 +160,23 @@ public class VulkanPackResources implements PackResources {
 		return new VulkanSamplerHeap.ImageSampler(view, sampler, VK10.VK_IMAGE_LAYOUT_GENERAL);
 	}
 
+	public static VulkanPackResources active() {
+		return Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline pipeline
+			? pipeline.getVulkanPackResources() : null;
+	}
+
+	VulkanRayScenes rayScenes() {
+		return this.rayScenes;
+	}
+
+	public void invalidateTerrainSection(long key) {
+		this.rayScenes.invalidateTerrainSection(key);
+	}
+
+	public void prepareWorldRayScenes() {
+		this.rayScenes.prepareWorld();
+	}
+
 	@Override
 	public void close() {
 		if (this.closed) return;
@@ -159,6 +185,7 @@ public class VulkanPackResources implements PackResources {
 		this.buffers.clear();
 		this.textures.clear();
 		this.storageBuffers.clear();
+		this.rayScenes.close();
 		if (this.heap != null) {
 			var backend = (VulkanRenderBackend) Iris.getRenderBackend();
 			if (backend.activeHeap == this.heap) backend.activeHeap = null;

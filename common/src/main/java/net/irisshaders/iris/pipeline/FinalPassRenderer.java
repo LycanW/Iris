@@ -256,7 +256,7 @@ public class FinalPassRenderer {
 						TextureStage.COMPOSITE_AND_FINAL, pipeline.getTextureMap(),
 						pipeline.getTextureOverrides(TextureStage.COMPOSITE_AND_FINAL));
 
-					program = new ComputeProgram(this.pipeline.getPackSamplers(), source.getName(), transformed);
+					program = new ComputeProgram(this.pipeline.getPackSamplers(), source.getName(), transformed, TextureStage.COMPOSITE_AND_FINAL);
 					builder = program.getSamplers();
 				} catch (ShaderCompileException e) {
 					throw e;
